@@ -1,0 +1,203 @@
+/* LayerForge Custom Color Scheme */
+:root {
+  /* Primary Colors */
+  --navy-50: #e8edf5;
+  --navy-100: #c5d3e8;
+  --navy-200: #9fb6d9;
+  --navy-300: #7899ca;
+  --navy-400: #5983bf;
+  --navy-500: #3a6db4;
+  --navy-600: #2f5a9d;
+  --navy-700: #234681;
+  --navy-800: #1a2f5e;
+  --navy-900: #0d1829;
+  --navy-deep: #1a2332;
+
+  /* Secondary - Steel Gray */
+  --steel-50: #f8f9fa;
+  --steel-100: #e9ecef;
+  --steel-200: #dee2e6;
+  --steel-300: #ced4da;
+  --steel-400: #adb5bd;
+  --steel-500: #8b92a0;
+  --steel-600: #6b7280;
+  --steel-700: #4b5563;
+  --steel-800: #374151;
+  --steel-900: #1f2937;
+
+  /* Accent - Molten Orange */
+  --orange-50: #fff4ed;
+  --orange-100: #ffe4d1;
+  --orange-200: #ffc8a3;
+  --orange-300: #ffa369;
+  --orange-400: #ff7c3f;
+  --orange-500: #ff6b35;
+  --orange-600: #f57c00;
+  --orange-700: #e65100;
+  --orange-800: #bf360c;
+  --orange-900: #8b2500;
+
+  /* Highlight - Warm Glow */
+  --glow-50: #fff8ed;
+  --glow-100: #ffedd1;
+  --glow-200: #ffd8a3;
+  --glow-300: #ffc369;
+  --glow-400: #ffb347;
+  --glow-500: #ffa726;
+  --glow-600: #ff9800;
+  --glow-700: #f57c00;
+  --glow-800: #ef6c00;
+  --glow-900: #e65100;
+}
+
+/* Override default Tailwind colors */
+.bg-orange-600 {
+  background-color: var(--orange-500) !important;
+}
+
+.hover\:bg-orange-700:hover {
+  background-color: var(--orange-600) !important;
+}
+
+.text-orange-600 {
+  color: var(--orange-500) !important;
+}
+
+.text-orange-800 {
+  color: var(--orange-700) !important;
+}
+
+.border-orange-600 {
+  border-color: var(--orange-500) !important;
+}
+
+/* Navy backgrounds */
+.bg-navy {
+  background-color: var(--navy-deep);
+}
+
+.bg-navy-700 {
+  background-color: var(--navy-700);
+}
+
+/* Steel gray text */
+.text-steel {
+  color: var(--steel-600);
+}
+
+/* Gradient backgrounds with new color scheme */
+.gradient-navy-steel {
+  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--steel-700) 100%);
+}
+
+.gradient-glow {
+  background: linear-gradient(135deg, var(--glow-400) 0%, var(--orange-500) 100%);
+}
+
+/* Button styles with new colors */
+.btn-primary {
+  background: linear-gradient(135deg, var(--orange-500) 0%, var(--orange-600) 100%);
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--orange-600) 0%, var(--orange-700) 100%);
+  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3);
+}
+
+/* Logo styling */
+.layerforge-logo {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 800;
+  font-size: 2.5rem;
+  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--orange-500) 50%, var(--glow-400) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 8px rgba(255, 107, 53, 0.1);
+}
+
+.layerforge-logo-sub {
+  color: var(--steel-600);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Status badge colors with new scheme */
+.status-pending-review {
+  background-color: var(--glow-100);
+  color: var(--orange-700);
+}
+
+.status-awaiting-payment {
+  background-color: var(--glow-200);
+  color: var(--orange-800);
+}
+
+.status-in-queue {
+  background-color: var(--navy-100);
+  color: var(--navy-700);
+}
+
+.status-printing {
+  background-color: var(--steel-200);
+  color: var(--navy-800);
+}
+
+.status-shipped {
+  background-color: var(--navy-200);
+  color: var(--navy-800);
+}
+
+.status-delivered {
+  background-color: var(--glow-100);
+  color: var(--orange-700);
+}
+
+/* Card styles */
+.card-navy {
+  background: linear-gradient(145deg, var(--navy-50) 0%, white 100%);
+  border: 1px solid var(--steel-200);
+}
+
+.card-steel {
+  background: linear-gradient(145deg, var(--steel-50) 0%, white 100%);
+  border: 1px solid var(--steel-200);
+}
+
+/* Link colors */
+a {
+  color: var(--orange-500);
+  transition: color 0.2s ease;
+}
+
+a:hover {
+  color: var(--orange-600);
+}
+
+/* Focus states */
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--orange-500);
+  ring-color: var(--orange-200);
+}
+
+/* Accent highlights */
+.accent-glow {
+  box-shadow: 0 0 20px rgba(255, 179, 71, 0.3);
+}
+
+.accent-border {
+  border-color: var(--orange-500);
+}
+
+/* Profile picture border */
+.profile-pic-border {
+  border: 3px solid var(--orange-500);
+  box-shadow: 0 0 15px rgba(255, 107, 53, 0.2);
+}
