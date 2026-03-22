@@ -16,7 +16,7 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 - **Admin** (raptorrex.11.lf@gmail.com): Approves/rejects creator applications, oversees all activity
 
 ## Core Architecture
-- **Frontend**: React (CRA) + shadcn/ui + TailwindCSS — Modular component structure
+- **Frontend**: React (CRA) + shadcn/ui + TailwindCSS — Modular component structure (~15 components)
 - **Backend**: FastAPI (Python) + MongoDB (Motor async driver)
 - **Auth**: JWT sessions + Emergent Google OAuth
 - **Payments**: Stripe via emergentintegrations
@@ -28,39 +28,43 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 - JWT + Google OAuth authentication
 - Role-based access (customer/creator/admin)
 - Creator application & approval workflow
-- Job submission, review, payment flow
-- Stripe checkout integration
+- Job submission, review, payment flow (Stripe)
 - Marketplace with creator browsing/filtering
-- Gallery page
-- User profiles with edit capability
-- Admin panel for creator approvals
+- Gallery page, user profiles, admin panel
 - Custom color scheme (Deep Navy, Steel Gray, Molten Orange, Warm Glow)
 
-### Phase 2 - Current Session (March 22, 2026)
-- **3D Logo Integration**: User's PNG logo with CSS 3D effects (floating animation, hover tilt, glow pulse)
-- **Landing Page**: Professional landing page for non-authenticated visitors with hero section, "How It Works" steps, feature cards, and CTAs
-- **Frontend Refactoring**: Broke 2261-line monolithic App.js into 15+ modular components:
-  - Auth: LoginForm, RegisterForm, AuthCallback
-  - Layout: Header, Navigation
-  - Pages: LandingPage, Marketplace, CreatorDashboard, RequestForm, JobTracking, Gallery, ProfilePage, CreatorApplicationForm, PendingCreators
-  - Common: MessagingPanel, RatingForm
-  - Shared: Logo3D, lib/constants
-- **Object Storage**: Integrated Emergent Object Storage for real file uploads (3D models + photos)
-- **Photo Upload**: Customers and creators can upload photos of completed prints
-- **Bug Fix**: Fixed job status update endpoint (was expecting query param, now properly accepts JSON body)
-- **Admin Setup**: Configured admin account with password hash
+### Phase 2 - Logo, Refactoring, Storage (March 22, 2026)
+- 3D Logo Integration (PNG with CSS 3D effects)
+- Landing Page for non-authenticated visitors
+- Frontend Refactoring: 2261-line App.js -> 15+ modular components
+- Object Storage: Emergent Object Storage for real file uploads
+- Photo Upload: Customers/creators can upload photos for gallery
+- Bug Fix: Job status update endpoint (query param -> JSON body)
+
+### Phase 3 - Creator Onboarding Wizard (March 22, 2026)
+- **6-step onboarding wizard** for newly approved creators:
+  1. Welcome & Overview
+  2. Profile Setup (bio, specialty, turnaround time)
+  3. Equipment & Materials (printers, materials, build volume)
+  4. Service Categories (8 categories)
+  5. Portfolio Photos (upload up to 6 sample photos)
+  6. Review & Go Live (profile completion %)
+- **Creator account merge**: When admin approves, creator data merges into customer account (single login)
+- **Mobile responsiveness**: Header, navigation, and onboarding wizard responsive down to 375px
+- **Marketplace filter**: Only shows creators who completed onboarding
 
 ## Key API Endpoints
 - Auth: `/api/auth/register`, `/api/auth/login`, `/api/auth/session`, `/api/auth/me`, `/api/auth/logout`
 - Users: `/api/users/profile` (PUT), `/api/users/{user_id}/profile` (GET)
 - Creators: `/api/creators`, `/api/creators/apply`, `/api/creators/my-application`, `/api/creators/pending`, `/api/creators/approve`
+- Onboarding: `/api/creators/onboarding` (POST), `/api/creators/onboarding/complete` (POST)
 - Jobs: `/api/jobs` (POST/GET), `/api/jobs/{id}/status`, `/api/jobs/{id}/review`, `/api/jobs/{id}/messages`, `/api/jobs/{id}/rating`, `/api/jobs/{id}/upload-photo`
 - Payments: `/api/payments/checkout/session`, `/api/payments/checkout/status/{id}`, `/api/webhook/stripe`
 - Files: `/api/upload/file`, `/api/files/{file_id}`
 - Gallery: `/api/gallery`
 
 ## Database Collections
-- `users`: User accounts (customers, creators, admins)
+- `users`: User accounts with creator fields, onboarding_completed flag
 - `user_sessions`: Auth session tokens
 - `print_jobs`: Job records with status, messages, photos, ratings
 - `payment_transactions`: Stripe payment records
@@ -69,13 +73,12 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 ## Pending/Backlog Tasks
 
 ### P1 - Recommended Before Deployment
-- Mobile responsiveness polish
-- Loading states and error handling improvements
 - Backend modularization (break server.py into route modules)
+- Loading states and error handling improvements
+- Email notifications for key events (optional but nice)
 
 ### P2 - Post-Deployment Enhancements
 - Real-time notifications (WebSocket) for job status updates
-- Email notifications for key events
 - Creator subscription model
 - Recommendation engine for creator suggestions
 
@@ -84,11 +87,12 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 - Review/comment system enhancements
 
 ## Testing
-- All 19 backend API tests passing (100%)
-- All frontend UI flows tested successfully (100%)
-- Test report: `/app/test_reports/iteration_1.json`
-- Test file: `/app/backend/tests/test_api.py`
+- **Iteration 1**: 19/19 backend + all frontend = 100% pass
+- **Iteration 2**: 33/33 backend + all frontend = 100% pass (14 onboarding + 19 API)
+- Test reports: `/app/test_reports/iteration_1.json`, `/app/test_reports/iteration_2.json`
+- Test files: `/app/backend/tests/test_api.py`, `/app/backend/tests/test_onboarding.py`
 
 ## Credentials
 - Admin: raptorrex.11.lf@gmail.com / Lifefindsaway
+- Test Creator: testcreator@example.com / testpass123
 - Test Customer: test_customer_8311@example.com / testpass123
