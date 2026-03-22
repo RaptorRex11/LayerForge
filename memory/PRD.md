@@ -16,7 +16,7 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 - **Admin** (raptorrex.11.lf@gmail.com): Approves/rejects creator applications, oversees all activity
 
 ## Core Architecture
-- **Frontend**: React (CRA) + shadcn/ui + TailwindCSS — Modular component structure (~15 components)
+- **Frontend**: React (CRA) + shadcn/ui + TailwindCSS — 18+ modular components
 - **Backend**: FastAPI (Python) + MongoDB (Motor async driver)
 - **Auth**: JWT sessions + Emergent Google OAuth
 - **Payments**: Stripe via emergentintegrations
@@ -42,29 +42,32 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 - Bug Fix: Job status update endpoint (query param -> JSON body)
 
 ### Phase 3 - Creator Onboarding Wizard (March 22, 2026)
-- **6-step onboarding wizard** for newly approved creators:
-  1. Welcome & Overview
-  2. Profile Setup (bio, specialty, turnaround time)
-  3. Equipment & Materials (printers, materials, build volume)
-  4. Service Categories (8 categories)
-  5. Portfolio Photos (upload up to 6 sample photos)
-  6. Review & Go Live (profile completion %)
-- **Creator account merge**: When admin approves, creator data merges into customer account (single login)
-- **Mobile responsiveness**: Header, navigation, and onboarding wizard responsive down to 375px
-- **Marketplace filter**: Only shows creators who completed onboarding
+- 6-step onboarding wizard for newly approved creators
+- Creator account merge on approval (single login)
+- Mobile responsiveness improvements
+- Marketplace filter: only shows onboarded creators
+
+### Phase 4 - Public Creator Portfolio (March 22, 2026)
+- **Public portfolio page** at `/#/creator/{creator_id}` — shareable URL, no auth required
+- Displays: name, specialty, bio, stats, materials, equipment, categories, portfolio photos, ratings, bottom CTA
+- **View Portfolio** button on marketplace creator cards
+- **Share Portfolio** button on creator dashboard (copy link to clipboard)
+- Admin marketplace view with portfolio links
+- Mobile responsive down to 375px
 
 ## Key API Endpoints
 - Auth: `/api/auth/register`, `/api/auth/login`, `/api/auth/session`, `/api/auth/me`, `/api/auth/logout`
 - Users: `/api/users/profile` (PUT), `/api/users/{user_id}/profile` (GET)
 - Creators: `/api/creators`, `/api/creators/apply`, `/api/creators/my-application`, `/api/creators/pending`, `/api/creators/approve`
 - Onboarding: `/api/creators/onboarding` (POST), `/api/creators/onboarding/complete` (POST)
+- Portfolio: `/api/creators/{creator_id}/portfolio` (GET, public)
 - Jobs: `/api/jobs` (POST/GET), `/api/jobs/{id}/status`, `/api/jobs/{id}/review`, `/api/jobs/{id}/messages`, `/api/jobs/{id}/rating`, `/api/jobs/{id}/upload-photo`
 - Payments: `/api/payments/checkout/session`, `/api/payments/checkout/status/{id}`, `/api/webhook/stripe`
 - Files: `/api/upload/file`, `/api/files/{file_id}`
 - Gallery: `/api/gallery`
 
 ## Database Collections
-- `users`: User accounts with creator fields, onboarding_completed flag
+- `users`: User accounts with creator fields, onboarding_completed flag, sample_photos
 - `user_sessions`: Auth session tokens
 - `print_jobs`: Job records with status, messages, photos, ratings
 - `payment_transactions`: Stripe payment records
@@ -75,24 +78,25 @@ LayerForge is a 3D printing marketplace application connecting customers with ve
 ### P1 - Recommended Before Deployment
 - Backend modularization (break server.py into route modules)
 - Loading states and error handling improvements
-- Email notifications for key events (optional but nice)
+- Email notifications for key events (optional)
 
 ### P2 - Post-Deployment Enhancements
-- Real-time notifications (WebSocket) for job status updates
+- Real-time notifications (WebSocket)
 - Creator subscription model
-- Recommendation engine for creator suggestions
+- Recommendation engine
 
 ### P3 - Future
-- Advanced analytics dashboard for creators/admins
+- Advanced analytics dashboard
 - Review/comment system enhancements
 
-## Testing
-- **Iteration 1**: 19/19 backend + all frontend = 100% pass
-- **Iteration 2**: 33/33 backend + all frontend = 100% pass (14 onboarding + 19 API)
-- Test reports: `/app/test_reports/iteration_1.json`, `/app/test_reports/iteration_2.json`
-- Test files: `/app/backend/tests/test_api.py`, `/app/backend/tests/test_onboarding.py`
+## Testing Summary
+- **Iteration 1**: 19/19 tests = 100%
+- **Iteration 2**: 33/33 tests = 100%
+- **Iteration 3**: 44/44 tests = 100% (11 portfolio + 14 onboarding + 19 API)
+- Reports: `/app/test_reports/iteration_{1,2,3}.json`
+- Test files: `/app/backend/tests/test_api.py`, `test_onboarding.py`, `test_portfolio.py`
 
 ## Credentials
 - Admin: raptorrex.11.lf@gmail.com / Lifefindsaway
-- Test Creator: testcreator@example.com / testpass123
+- Test Creator: testcreator@example.com / testpass123 (user_7d83931d661f)
 - Test Customer: test_customer_8311@example.com / testpass123
