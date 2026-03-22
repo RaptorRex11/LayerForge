@@ -10,11 +10,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MessageCircle, Camera, Loader2 } from "lucide-react";
+import { MessageCircle, Camera, Loader2, Copy, Check, Share2 } from "lucide-react";
 import { NEXT_STATES, getStatusColor, getStatusIcon, API } from "@/lib/constants";
 
-export function CreatorDashboard({ myJobs, onReview, onUpdateStatus, onOpenChat, onJobsReload }) {
+export function CreatorDashboard({ myJobs, onReview, onUpdateStatus, onOpenChat, onJobsReload, currentUser }) {
   const [uploadingJobId, setUploadingJobId] = useState(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleCopyPortfolioLink = () => {
+    if (!currentUser) return;
+    const url = `${window.location.origin}/#/creator/${currentUser.user_id}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    });
+  };
 
   const handlePhotoUpload = async (jobId, e) => {
     const file = e.target.files?.[0];
@@ -39,8 +49,26 @@ export function CreatorDashboard({ myJobs, onReview, onUpdateStatus, onOpenChat,
   return (
     <Card data-testid="creator-dashboard">
       <CardHeader>
-        <CardTitle>Creator Dashboard</CardTitle>
-        <CardDescription>Manage your print jobs</CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Creator Dashboard</CardTitle>
+            <CardDescription>Manage your print jobs</CardDescription>
+          </div>
+          {currentUser && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopyPortfolioLink}
+              data-testid="share-portfolio-btn"
+            >
+              {linkCopied ? (
+                <><Check className="w-4 h-4 mr-1 text-green-500" /> Copied!</>
+              ) : (
+                <><Share2 className="w-4 h-4 mr-1" /> Share Portfolio</>
+              )}
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {myJobs.length === 0 ? (

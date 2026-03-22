@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { User, Star, Search } from "lucide-react";
+import { User, Star, Search, ExternalLink } from "lucide-react";
 
 export function Marketplace({
   creators,
@@ -21,6 +21,7 @@ export function Marketplace({
   materialFilter,
   onMaterialChange,
   onSelectCreator,
+  onViewPortfolio,
 }) {
   return (
     <div className="space-y-4">
@@ -129,13 +130,24 @@ export function Marketplace({
                     </span>
                   </div>
 
-                  <Button
-                    className="w-full btn-primary"
-                    onClick={() => onSelectCreator(c)}
-                    data-testid={`select-creator-${c.creator_id}-btn`}
-                  >
-                    Request Print
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      className="flex-1 btn-primary"
+                      onClick={() => onSelectCreator(c)}
+                      data-testid={`select-creator-${c.creator_id}-btn`}
+                    >
+                      Request Print
+                    </Button>
+                    {onViewPortfolio && (
+                      <Button
+                        variant="outline"
+                        onClick={() => onViewPortfolio(c.creator_id)}
+                        data-testid={`view-portfolio-${c.creator_id}-btn`}
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))

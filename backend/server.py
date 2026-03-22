@@ -524,6 +524,7 @@ async def get_creators(
             "specialty": creator.get("specialty"),
             "years_experience": creator.get("years_experience"),
             "turnaround_days": creator.get("turnaround_days", 3),
+            "sample_photos": creator.get("sample_photos", []),
             "ratings": ratings,
             "avg_rating": avg_rating
         }
@@ -544,6 +545,62 @@ async def search_creators(q: str):
     ).to_list(50)
     
     return creators
+
+@api_router.get("/creators/{creator_id}/portfolio")
+async def get_creator_portfolio(creator_id: str):
+    """Public creator portfolio - no auth required"""
+    creator = await db.users.find_one(
+        {"user_id": creator_id, "role": "creator", "creator_status": "approved", "onboarding_completed": True},
+        {"_id": 0, "password_hash": 0, "why_creator": 0, "admin_notes": 0}
+    )
+    
+    if not creator:
+        raise HTTPException(status_code=404, detail="Creator not found")
+    
+    # Get jobs and calculate ratings
+    jobs = await db.print_jobs.find({"creator_id": creator_id}, {"_id": 0}).to_list(1000)
+    completed_jobs = [j for j in jobs if j["status"] == "Delivered"]
+    ratings = [j.get("rating") for j in completed_jobs if j.get("rating")]
+    
+    avg_rating = None
+    if ratings:
+        avg_rating = sum(
+            (r["quality"] + r["speed"] + r["pricing"]) / 3
+            for r in ratings
+        ) / len(ratings)
+    
+    # Get gallery photos from completed jobs
+    gallery_photos = []
+    for job in completed_jobs:
+        if job.get("photos"):
+            for photo in job["photos"]:
+                gallery_photos.append({
+                    "url": photo,
+                    "description": job.get("description", ""),
+                    "material": job.get("material", ""),
+                })
+    
+    return {
+        "creator_id": creator["user_id"],
+        "name": creator.get("name"),
+        "picture": creator.get("picture"),
+        "bio": creator.get("bio"),
+        "specialty": creator.get("specialty"),
+        "years_experience": creator.get("years_experience"),
+        "printers": creator.get("printer_models", []),
+        "materials": creator.get("available_materials", []),
+        "categories": creator.get("categories", []),
+        "turnaround_days": creator.get("turnaround_days", 3),
+        "sample_photos": creator.get("sample_photos", []),
+        "location": creator.get("location"),
+        "website": creator.get("website"),
+        "total_completed": len(completed_jobs),
+        "total_ratings": len(ratings),
+        "avg_rating": avg_rating,
+        "ratings_breakdown": ratings[:10],
+        "gallery_photos": gallery_photos[:20],
+        "member_since": creator.get("created_at", "").isoformat() if hasattr(creator.get("created_at", ""), "isoformat") else str(creator.get("created_at", "")),
+    }
 
 # =====================
 # JOB ROUTES

@@ -23,12 +23,15 @@ import { Gallery } from "@/components/gallery/Gallery";
 import { ProfilePage } from "@/components/profile/ProfilePage";
 import { CreatorApplicationForm } from "@/components/creator/CreatorApplicationForm";
 import { CreatorOnboarding } from "@/components/creator/CreatorOnboarding";
+import { CreatorPortfolio } from "@/components/creator/CreatorPortfolio";
 import { PendingCreators } from "@/components/admin/PendingCreators";
 import { MessagingPanel } from "@/components/common/MessagingPanel";
 
 function App() {
-  // Check for auth callback
+  // Check for auth callback and creator portfolio hash routes
   const isAuthCallback = window.location.hash?.includes("session_id=");
+  const creatorPortfolioMatch = window.location.hash?.match(/#\/creator\/([^&/]+)/);
+  const portfolioCreatorId = creatorPortfolioMatch ? creatorPortfolioMatch[1] : null;
 
   const [isAuthenticated, setIsAuthenticated] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
@@ -369,6 +372,30 @@ function App() {
     return <AuthCallback onAuthComplete={handleAuth} />;
   }
 
+  // Public creator portfolio page (accessible without auth)
+  if (portfolioCreatorId) {
+    return (
+      <CreatorPortfolio
+        creatorId={portfolioCreatorId}
+        isAuthenticated={isAuthenticated}
+        onRequestPrint={(creator) => {
+          // Clear the hash and navigate to request form
+          window.history.replaceState({}, document.title, "/");
+          setSelectedCreator(creator);
+          setStep("request");
+        }}
+        onBack={() => {
+          window.history.replaceState({}, document.title, "/");
+          window.location.reload();
+        }}
+        onShowLogin={() => {
+          window.history.replaceState({}, document.title, "/");
+          setAuthView("login");
+        }}
+      />
+    );
+  }
+
   // Loading state
   if (isAuthenticated === null) {
     return (
@@ -476,6 +503,7 @@ function App() {
             onUpdateStatus={updateJobStatus}
             onOpenChat={setActiveChatId}
             onJobsReload={loadJobs}
+            currentUser={currentUser}
           />
         )}
 
@@ -492,6 +520,26 @@ function App() {
             onSelectCreator={(c) => {
               setSelectedCreator(c);
               setStep("request");
+            }}
+            onViewPortfolio={(creatorId) => {
+              window.location.hash = `/creator/${creatorId}`;
+            }}
+          />
+        )}
+
+        {/* Marketplace (Admin view) */}
+        {step === "creators" && currentUser.role === "admin" && (
+          <Marketplace
+            creators={creators}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            categoryFilter={categoryFilter}
+            onCategoryChange={setCategoryFilter}
+            materialFilter={materialFilter}
+            onMaterialChange={setMaterialFilter}
+            onSelectCreator={() => {}}
+            onViewPortfolio={(creatorId) => {
+              window.location.hash = `/creator/${creatorId}`;
             }}
           />
         )}
