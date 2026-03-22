@@ -106,7 +106,7 @@
   box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3);
 }
 
-/* Logo styling */
+/* Logo styling — text fallback */
 .layerforge-logo {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 800;
@@ -125,6 +125,89 @@
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* ========================================
+   3D Logo — Animated Image Component
+   ======================================== */
+.logo-3d-wrapper {
+  perspective: 1000px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.logo-3d-container {
+  position: relative;
+  animation: logoFloat 4s ease-in-out infinite;
+  transform-style: preserve-3d;
+  transition: transform 0.4s ease;
+  cursor: pointer;
+}
+
+.logo-3d-container:hover {
+  transform: rotateY(6deg) rotateX(-4deg) scale(1.04);
+}
+
+.logo-3d-container.logo-lg {
+  width: 220px;
+  height: 220px;
+}
+
+.logo-3d-container.logo-sm {
+  width: 56px;
+  height: 56px;
+}
+
+.logo-3d-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 8px 24px rgba(255, 107, 53, 0.35))
+          drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
+  transition: filter 0.3s ease;
+}
+
+.logo-3d-container:hover .logo-3d-image {
+  filter: drop-shadow(0 12px 32px rgba(255, 107, 53, 0.5))
+          drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+}
+
+.logo-3d-glow {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 107, 53, 0.18) 0%,
+    rgba(255, 179, 71, 0.08) 40%,
+    transparent 70%
+  );
+  z-index: 1;
+  animation: glowPulse 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes logoFloat {
+  0%, 100% {
+    transform: translateY(0px) rotateY(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotateY(2deg);
+  }
+}
+
+@keyframes glowPulse {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
 }
 
 /* Status badge colors with new scheme */

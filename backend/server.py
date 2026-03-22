@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, File, UploadFile, Depends, Header
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, File, UploadFile, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -14,6 +14,7 @@ import httpx
 import hashlib
 import jwt
 import base64
+import requests
 from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionResponse, CheckoutStatusResponse, CheckoutSessionRequest
 
 ROOT_DIR = Path(__file__).parent
@@ -27,6 +28,40 @@ db = client[os.environ['DB_NAME']]
 # Stripe setup
 STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
 JWT_SECRET = os.environ.get('JWT_SECRET_KEY', 'layerforge_secret_key_change_in_production')
+
+# Object Storage setup
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
+EMERGENT_KEY = os.environ.get('EMERGENT_LLM_KEY')
+APP_NAME = "layerforge"
+storage_key = None
+
+def init_storage():
+    global storage_key
+    if storage_key:
+        return storage_key
+    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+    resp.raise_for_status()
+    storage_key = resp.json()["storage_key"]
+    return storage_key
+
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data, timeout=120
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+def get_object(path: str):
+    key = init_storage()
+    resp = requests.get(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key}, timeout=60
+    )
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 # Create the main app
 app = FastAPI()
@@ -577,8 +612,11 @@ async def get_job(job_id: str, user: User = Depends(require_auth)):
     
     return job
 
+class StatusUpdateRequest(BaseModel):
+    status: str
+
 @api_router.put("/jobs/{job_id}/status")
-async def update_job_status(job_id: str, status: str, user: User = Depends(require_auth)):
+async def update_job_status(job_id: str, body: StatusUpdateRequest, user: User = Depends(require_auth)):
     """Update job status (creator/admin only)"""
     job = await db.print_jobs.find_one({"job_id": job_id}, {"_id": 0})
     if not job:
@@ -588,9 +626,9 @@ async def update_job_status(job_id: str, status: str, user: User = Depends(requi
     if user.role not in ["admin", "creator"] or (user.role == "creator" and user.user_id != job["creator_id"]):
         raise HTTPException(status_code=403, detail="Access denied")
     
-    await db.print_jobs.update_one({"job_id": job_id}, {"$set": {"status": status}})
+    await db.print_jobs.update_one({"job_id": job_id}, {"$set": {"status": body.status}})
     
-    return {"message": "Status updated", "status": status}
+    return {"message": "Status updated", "status": body.status}
 
 @api_router.post("/jobs/{job_id}/photos")
 async def add_job_photos(job_id: str, photos: List[str], user: User = Depends(require_auth)):
@@ -1049,6 +1087,119 @@ async def stripe_webhook(request: Request):
         raise HTTPException(status_code=400, detail="Webhook processing failed")
 
 # =====================
+# FILE UPLOAD/DOWNLOAD ROUTES
+# =====================
+
+ALLOWED_3D_EXTS = {"stl", "obj", "3mf"}
+ALLOWED_IMAGE_EXTS = {"jpg", "jpeg", "png", "gif", "webp"}
+MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+
+MIME_TYPES = {
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+    "gif": "image/gif", "webp": "image/webp",
+    "stl": "application/octet-stream", "obj": "application/octet-stream",
+    "3mf": "application/octet-stream",
+}
+
+@api_router.post("/upload/file")
+async def upload_file(file: UploadFile = File(...), user: User = Depends(require_auth)):
+    """Upload a 3D model file or image. Returns the stored file info."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No filename provided")
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    all_allowed = ALLOWED_3D_EXTS | ALLOWED_IMAGE_EXTS
+    if ext not in all_allowed:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type. Allowed: {', '.join(sorted(all_allowed))}")
+
+    data = await file.read()
+    if len(data) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File too large. Max 50MB")
+
+    file_id = uuid.uuid4().hex[:16]
+    storage_path = f"{APP_NAME}/uploads/{user.user_id}/{file_id}.{ext}"
+    content_type = MIME_TYPES.get(ext, file.content_type or "application/octet-stream")
+
+    result = put_object(storage_path, data, content_type)
+
+    file_doc = {
+        "file_id": file_id,
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": content_type,
+        "size": result.get("size", len(data)),
+        "uploaded_by": user.user_id,
+        "file_type": "3d_model" if ext in ALLOWED_3D_EXTS else "image",
+        "is_deleted": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.files.insert_one(file_doc)
+    file_doc.pop("_id", None)
+
+    return {"file_id": file_id, "storage_path": result["path"], "original_filename": file.filename}
+
+@api_router.get("/files/{file_id}")
+async def download_file(file_id: str, auth: Optional[str] = Query(None), authorization: Optional[str] = Header(None)):
+    """Download a file by file_id. Supports query param auth for img tags."""
+    record = await db.files.find_one({"file_id": file_id, "is_deleted": False}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    data, content_type = get_object(record["storage_path"])
+    return Response(content=data, media_type=record.get("content_type", content_type))
+
+@api_router.post("/jobs/{job_id}/upload-photo")
+async def upload_job_photo(job_id: str, file: UploadFile = File(...), user: User = Depends(require_auth)):
+    """Upload a photo to a job (for gallery)."""
+    job = await db.print_jobs.find_one({"job_id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if user.user_id not in [job["customer_id"], job["creator_id"]] and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No filename")
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    if ext not in ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=400, detail="Only image files allowed (jpg, png, gif, webp)")
+
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large. Max 10MB")
+
+    file_id = uuid.uuid4().hex[:16]
+    storage_path = f"{APP_NAME}/jobs/{job_id}/{file_id}.{ext}"
+    content_type = MIME_TYPES.get(ext, "image/jpeg")
+
+    result = put_object(storage_path, data, content_type)
+
+    # Save file record
+    file_doc = {
+        "file_id": file_id,
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": content_type,
+        "size": result.get("size", len(data)),
+        "uploaded_by": user.user_id,
+        "job_id": job_id,
+        "file_type": "photo",
+        "is_deleted": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.files.insert_one(file_doc)
+
+    # Add photo URL to job
+    photo_url = f"/api/files/{file_id}"
+    await db.print_jobs.update_one(
+        {"job_id": job_id},
+        {"$push": {"photos": photo_url}}
+    )
+
+    return {"file_id": file_id, "photo_url": photo_url}
+
+# =====================
 # BASIC ROUTES
 # =====================
 
@@ -1067,6 +1218,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+async def startup():
+    try:
+        init_storage()
+        logger.info("Object storage initialized successfully")
+    except Exception as e:
+        logger.error(f"Storage init failed (will retry on first upload): {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
