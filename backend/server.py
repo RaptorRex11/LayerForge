@@ -487,14 +487,36 @@ async def get_creators(
     """Get all approved creators with optional filters"""
     # Get only approved creators who have completed onboarding
     query = {"role": "creator", "creator_status": "approved", "onboarding_completed": True}
+    
+    # Apply category and material filters at DB level
+    if category:
+        query["categories"] = category
+    if material:
+        query["available_materials"] = material
+    
     creators = await db.users.find(query, {"_id": 0, "password_hash": 0}).to_list(100)
     
-    # Get jobs and calculate ratings for each creator
+    if not creators:
+        return []
+    
+    # Batch fetch all jobs for all creators in ONE query
+    creator_ids = [c["user_id"] for c in creators]
+    all_jobs = await db.print_jobs.find(
+        {"creator_id": {"$in": creator_ids}, "status": "Delivered"},
+        {"_id": 0, "creator_id": 1, "rating": 1}
+    ).to_list(5000)
+    
+    # Group ratings by creator_id
+    ratings_by_creator = {}
+    for job in all_jobs:
+        cid = job["creator_id"]
+        if job.get("rating"):
+            ratings_by_creator.setdefault(cid, []).append(job["rating"])
+    
     result = []
     for creator in creators:
-        jobs = await db.print_jobs.find({"creator_id": creator["user_id"]}, {"_id": 0}).to_list(1000)
-        completed_jobs = [j for j in jobs if j["status"] == "Delivered"]
-        ratings = [j.get("rating") for j in completed_jobs if j.get("rating")]
+        cid = creator["user_id"]
+        ratings = ratings_by_creator.get(cid, [])
         
         avg_rating = None
         if ratings:
@@ -503,18 +525,11 @@ async def get_creators(
                 for r in ratings
             ) / len(ratings)
         
-        # Apply filters
         if rating_min and (not avg_rating or avg_rating < rating_min):
             continue
         
-        if category and category not in creator.get("categories", []):
-            continue
-        
-        if material and material not in creator.get("available_materials", []):
-            continue
-        
         creator_data = {
-            "creator_id": creator["user_id"],
+            "creator_id": cid,
             "name": creator["name"],
             "picture": creator.get("picture"),
             "bio": creator.get("bio"),
@@ -811,23 +826,25 @@ async def get_gallery():
             "photos": {"$exists": True, "$ne": []}
         },
         {"_id": 0}
-    ).to_list(100)
+    ).sort("created_at", -1).to_list(100)
     
-    # Enrich with user data
+    if not jobs:
+        return []
+    
+    # Batch fetch all referenced users in ONE query
+    user_ids = set()
+    for job in jobs:
+        user_ids.add(job["creator_id"])
+        user_ids.add(job["customer_id"])
+    
+    users = await db.users.find(
+        {"user_id": {"$in": list(user_ids)}},
+        {"_id": 0, "name": 1, "picture": 1, "user_id": 1}
+    ).to_list(200)
+    users_map = {u["user_id"]: u for u in users}
+    
     gallery_items = []
     for job in jobs:
-        # Get creator info
-        creator = await db.users.find_one(
-            {"user_id": job["creator_id"]},
-            {"_id": 0, "name": 1, "picture": 1, "user_id": 1}
-        )
-        
-        # Get customer info
-        customer = await db.users.find_one(
-            {"user_id": job["customer_id"]},
-            {"_id": 0, "name": 1, "picture": 1, "user_id": 1}
-        )
-        
         gallery_items.append({
             "job_id": job["job_id"],
             "description": job["description"],
@@ -835,13 +852,10 @@ async def get_gallery():
             "material": job["material"],
             "dimensions": job["dimensions"],
             "rating": job.get("rating"),
-            "creator": creator,
-            "customer": customer,
+            "creator": users_map.get(job["creator_id"]),
+            "customer": users_map.get(job["customer_id"]),
             "created_at": job["created_at"]
         })
-    
-    # Sort by created_at descending
-    gallery_items.sort(key=lambda x: x["created_at"], reverse=True)
     
     return gallery_items
 
@@ -854,8 +868,11 @@ async def get_user_profile(user_id: str):
     
     # Get stats
     if user["role"] == "creator":
-        # Get creator stats
-        jobs = await db.print_jobs.find({"creator_id": user_id}, {"_id": 0}).to_list(1000)
+        # Get creator stats with projection (only needed fields)
+        jobs = await db.print_jobs.find(
+            {"creator_id": user_id},
+            {"_id": 0, "status": 1, "rating": 1, "photos": 1, "description": 1, "job_id": 1}
+        ).to_list(500)
         completed_jobs = [j for j in jobs if j["status"] == "Delivered"]
         ratings = [j.get("rating") for j in completed_jobs if j.get("rating")]
         
@@ -884,7 +901,10 @@ async def get_user_profile(user_id: str):
         ][:12]  # Last 12 with photos
     
     else:  # customer
-        jobs = await db.print_jobs.find({"customer_id": user_id}, {"_id": 0}).to_list(1000)
+        jobs = await db.print_jobs.find(
+            {"customer_id": user_id},
+            {"_id": 0, "status": 1, "job_id": 1}
+        ).to_list(500)
         user["stats"] = {
             "total_requests": len(jobs),
             "completed": len([j for j in jobs if j["status"] == "Delivered"])
