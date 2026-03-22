@@ -95,6 +95,8 @@ class User(BaseModel):
     available_materials: Optional[List[str]] = []
     max_build_volume: Optional[Dict[str, float]] = None
     categories: Optional[List[str]] = []  # functional, artistic, miniatures, prototyping, etc.
+    onboarding_completed: Optional[bool] = None
+    sample_photos: Optional[List[str]] = []
     
     # Common fields
     background: Optional[str] = None
@@ -187,6 +189,16 @@ class CreatorApproval(BaseModel):
     creator_id: str
     action: str  # approve or reject
     admin_notes: Optional[str] = None
+
+class OnboardingData(BaseModel):
+    bio: Optional[str] = None
+    specialty: Optional[str] = None
+    printer_models: Optional[List[str]] = None
+    available_materials: Optional[List[str]] = None
+    max_build_volume: Optional[Dict[str, float]] = None
+    categories: Optional[List[str]] = None
+    turnaround_days: Optional[int] = None
+    sample_photos: Optional[List[str]] = None
 
 class JobReviewRequest(BaseModel):
     action: str  # accept or reject
@@ -473,8 +485,8 @@ async def get_creators(
     category: Optional[str] = None
 ):
     """Get all approved creators with optional filters"""
-    # Get only approved creators
-    query = {"role": "creator", "creator_status": "approved"}
+    # Get only approved creators who have completed onboarding
+    query = {"role": "creator", "creator_status": "approved", "onboarding_completed": True}
     creators = await db.users.find(query, {"_id": 0, "password_hash": 0}).to_list(100)
     
     # Get jobs and calculate ratings for each creator
@@ -893,8 +905,17 @@ async def apply_as_creator(application: CreatorApplication, user: User = Depends
 @api_router.get("/creators/my-application")
 async def get_my_creator_application(user: User = Depends(require_auth)):
     """Get user's creator application status"""
+    # If user is already a creator (merged account), return their status
+    if user.role == "creator":
+        return {
+            "status": "approved",
+            "onboarding_completed": getattr(user, 'onboarding_completed', None),
+            "application": None
+        }
+    
+    # Check for separate creator application doc
     creator_app = await db.users.find_one(
-        {"email": user.email, "role": "creator"},
+        {"email": user.email, "role": "creator", "creator_status": {"$ne": "merged"}},
         {"_id": 0, "password_hash": 0}
     )
     
@@ -902,6 +923,41 @@ async def get_my_creator_application(user: User = Depends(require_auth)):
         return {"status": "none", "application": None}
     
     return {"status": creator_app.get("creator_status", "none"), "application": creator_app}
+
+@api_router.post("/creators/onboarding")
+async def save_onboarding(data: OnboardingData, user: User = Depends(require_auth)):
+    """Save creator onboarding data"""
+    if user.role != "creator":
+        raise HTTPException(status_code=403, detail="Only creators can complete onboarding")
+    
+    update_fields = {}
+    for field in ["bio", "specialty", "printer_models", "available_materials",
+                  "max_build_volume", "categories", "turnaround_days", "sample_photos"]:
+        val = getattr(data, field, None)
+        if val is not None:
+            update_fields[field] = val
+    
+    if update_fields:
+        await db.users.update_one({"user_id": user.user_id}, {"$set": update_fields})
+    
+    # Get updated user
+    updated = await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "password_hash": 0})
+    return updated
+
+@api_router.post("/creators/onboarding/complete")
+async def complete_onboarding(user: User = Depends(require_auth)):
+    """Mark onboarding as complete"""
+    if user.role != "creator":
+        raise HTTPException(status_code=403, detail="Only creators can complete onboarding")
+    
+    await db.users.update_one(
+        {"user_id": user.user_id},
+        {"$set": {"onboarding_completed": True}}
+    )
+    
+    # Get updated user
+    updated = await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "password_hash": 0})
+    return updated
 
 @api_router.get("/creators/pending")
 async def get_pending_creators(user: User = Depends(require_auth)):
@@ -928,15 +984,60 @@ async def approve_creator(approval: CreatorApproval, user: User = Depends(requir
     
     new_status = "approved" if approval.action == "approve" else "rejected"
     
-    await db.users.update_one(
-        {"user_id": approval.creator_id},
-        {"$set": {
-            "creator_status": new_status,
-            "admin_notes": approval.admin_notes,
-            "reviewed_at": datetime.now(timezone.utc),
-            "reviewed_by": user.user_id
-        }}
-    )
+    if approval.action == "approve":
+        # Merge creator data into original customer account
+        customer = await db.users.find_one({"email": creator["email"], "role": {"$in": ["customer", "admin"]}})
+        
+        if customer:
+            # Upgrade the customer account to creator role
+            merge_fields = {
+                "role": "creator",
+                "creator_status": "approved",
+                "specialty": creator.get("specialty"),
+                "years_experience": creator.get("years_experience"),
+                "printer_models": creator.get("printer_models", []),
+                "available_materials": creator.get("available_materials", []),
+                "max_build_volume": creator.get("max_build_volume"),
+                "categories": creator.get("categories", []),
+                "why_creator": creator.get("why_creator"),
+                "sample_work": creator.get("sample_work"),
+                "onboarding_completed": False,
+                "admin_notes": approval.admin_notes,
+                "reviewed_at": datetime.now(timezone.utc),
+                "reviewed_by": user.user_id,
+                "applied_at": creator.get("applied_at"),
+            }
+            await db.users.update_one({"user_id": customer["user_id"]}, {"$set": merge_fields})
+            
+            # Archive the separate creator application doc
+            await db.users.update_one(
+                {"user_id": approval.creator_id},
+                {"$set": {"creator_status": "merged", "merged_into": customer["user_id"]}}
+            )
+            
+            return {"message": "Creator approved and account upgraded", "status": new_status}
+        else:
+            # No customer account found, just approve the creator doc directly
+            await db.users.update_one(
+                {"user_id": approval.creator_id},
+                {"$set": {
+                    "creator_status": new_status,
+                    "onboarding_completed": False,
+                    "admin_notes": approval.admin_notes,
+                    "reviewed_at": datetime.now(timezone.utc),
+                    "reviewed_by": user.user_id
+                }}
+            )
+    else:
+        await db.users.update_one(
+            {"user_id": approval.creator_id},
+            {"$set": {
+                "creator_status": new_status,
+                "admin_notes": approval.admin_notes,
+                "reviewed_at": datetime.now(timezone.utc),
+                "reviewed_by": user.user_id
+            }}
+        )
     
     return {"message": f"Creator {approval.action}d successfully", "status": new_status}
 

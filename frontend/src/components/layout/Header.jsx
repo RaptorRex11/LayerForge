@@ -11,44 +11,55 @@ export function Header({ currentUser, jobCount, creatorApplication, onNavigate, 
       <Logo3D size="large" />
 
       <Card className="bg-white/50 backdrop-blur">
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+        <CardContent className="p-3 md:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 md:gap-3 min-w-0">
               {currentUser.picture ? (
                 <img
                   src={currentUser.picture}
                   alt={currentUser.name}
-                  className="w-10 h-10 rounded-full"
+                  className="w-8 h-8 md:w-10 md:h-10 rounded-full flex-shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
-                  <User className="w-5 h-5 text-orange-600" />
+                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
+                  <User className="w-4 h-4 md:w-5 md:h-5 text-orange-600" />
                 </div>
               )}
-              <div className="text-left">
-                <p className="font-semibold">{currentUser.name}</p>
+              <div className="text-left min-w-0">
+                <p className="font-semibold text-sm md:text-base truncate">{currentUser.name}</p>
                 <p className="text-xs text-slate-500 capitalize">{currentUser.role}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
               {currentUser.role === "customer" && creatorApplication?.status === "none" && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => onNavigate("apply-creator")}
-                  className="text-orange-600 border-orange-300"
+                  className="text-orange-600 border-orange-300 hidden md:flex"
                   data-testid="become-creator-btn"
                 >
                   <Package className="w-4 h-4 mr-1" />
                   Become a Creator
                 </Button>
               )}
+              {currentUser.role === "customer" && creatorApplication?.status === "none" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onNavigate("apply-creator")}
+                  className="text-orange-600 border-orange-300 md:hidden"
+                  data-testid="become-creator-btn-mobile"
+                >
+                  <Package className="w-4 h-4" />
+                </Button>
+              )}
               {currentUser.role === "customer" && creatorApplication?.status === "pending" && (
-                <Badge variant="outline" className="text-amber-600">
-                  Creator App Pending
+                <Badge variant="outline" className="text-amber-600 text-xs">
+                  Pending
                 </Badge>
               )}
-              <Badge variant="outline">{jobCount} Jobs</Badge>
+              <Badge variant="outline" className="text-xs">{jobCount} Jobs</Badge>
               <Button
                 size="sm"
                 variant="outline"

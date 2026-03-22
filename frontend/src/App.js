@@ -22,6 +22,7 @@ import { JobTracking } from "@/components/jobs/JobTracking";
 import { Gallery } from "@/components/gallery/Gallery";
 import { ProfilePage } from "@/components/profile/ProfilePage";
 import { CreatorApplicationForm } from "@/components/creator/CreatorApplicationForm";
+import { CreatorOnboarding } from "@/components/creator/CreatorOnboarding";
 import { PendingCreators } from "@/components/admin/PendingCreators";
 import { MessagingPanel } from "@/components/common/MessagingPanel";
 
@@ -431,12 +432,27 @@ function App() {
     );
   }
 
+  // Show onboarding wizard for newly approved creators
+  if (
+    currentUser?.role === "creator" &&
+    currentUser?.onboarding_completed === false
+  ) {
+    return (
+      <CreatorOnboarding
+        currentUser={currentUser}
+        onComplete={(updatedUser) => {
+          setCurrentUser(updatedUser);
+        }}
+      />
+    );
+  }
+
   // Authenticated app
   return (
     <div className="min-h-screen" style={{
       background: 'linear-gradient(135deg, #e8edf5 0%, #f8f9fa 50%, #fff4ed 100%)'
     }}>
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <div className="max-w-4xl mx-auto p-3 md:p-6 space-y-4 md:space-y-6">
         <Header
           currentUser={currentUser}
           jobCount={myJobs.length}
